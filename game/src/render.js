@@ -149,7 +149,7 @@ function drawShadow(ctx, f) {
   const k = Math.max(0.3, 1 - airH / 500);
   ctx.fillStyle = `rgba(0,0,0,${0.35 * k})`;
   ctx.beginPath();
-  ctx.ellipse(f.x, GROUND_Y + 8, f.def.bodyW * 0.9 * k + 8, 9 * k + 3, 0, 0, Math.PI * 2);
+  ctx.ellipse(f.x, GROUND_Y + 8, Math.max(0, f.def.bodyW * 0.9 * k + 8), Math.max(0, 9 * k + 3), 0, 0, Math.PI * 2);
   ctx.fill();
 }
 
@@ -309,7 +309,7 @@ function drawFighter(ctx, f, time) {
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = '#fff';
     ctx.beginPath();
-    ctx.ellipse(8, (hipYY + headYY) / 2, f.def.bodyW * 0.9, (headYY - hipYY) * 0.55, 0, 0, Math.PI * 2);
+    ctx.ellipse(8, (hipYY + headYY) / 2, Math.max(0, f.def.bodyW * 0.9), Math.max(0, Math.abs(headYY - hipYY) * 0.55), 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
