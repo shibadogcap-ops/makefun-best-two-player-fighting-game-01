@@ -42,6 +42,7 @@ export function stageShot(game, name) {
     case 'ko': {
       game.state = 'ko';
       game.round = 2;
+      game.timer = 42.7; // frozen at the moment of the KO, not reset to 1:00
       game.koT = 0.4;
       resetForRound(p1, 560);
       resetForRound(p2, 760);

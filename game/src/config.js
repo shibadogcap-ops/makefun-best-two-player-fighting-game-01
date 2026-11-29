@@ -62,7 +62,7 @@ export const FIGHTER_DEFS = {
 export const MOVES = {
   jab: {
     name: 'Jab', startup: 0.07, active: 0.05, recover: 0.2,
-    reach: 96, dmg: 6, hitstun: 0.2, knockback: 150, lunge: 70, chip: 1, shake: 0,
+    reach: 125, dmg: 6, hitstun: 0.2, knockback: 150, lunge: 120, chip: 1, shake: 0,
   },
   heavy: {
     name: 'Heavy', startup: 0.2, active: 0.07, recover: 0.42,

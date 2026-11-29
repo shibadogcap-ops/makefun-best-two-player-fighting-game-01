@@ -551,11 +551,11 @@ function drawTitle(ctx, game) {
   const blink = Math.floor(game.time * 2) % 2 === 0;
   if (blink) {
     ctx.fillStyle = '#ffd9a0';
-    ctx.fillText('PRESS ENTER TO FIGHT', VIEW_W / 2, 470);
+    ctx.fillText('PRESS ENTER TO FIGHT', VIEW_W / 2, 552);
   }
   ctx.font = `500 14px ${FONT}`;
   ctx.fillStyle = 'rgba(244,232,216,0.5)';
-  ctx.fillText('best of 3 rounds · 60 seconds each · block chips, sweep beats guard · Esc pause · M mute', VIEW_W / 2, 512);
+  ctx.fillText('best of 3 rounds · 60 seconds each · block chips, sweep beats guard · Esc pause · M mute', VIEW_W / 2, 582);
 }
 
 function wrapText(ctx, text, x, y, maxW, lh) {
