@@ -1,53 +1,75 @@
-// Keyboard and pointer input. Held keys give a steering direction; one-shot presses (start or
-// restart, pause) are queued as bit flags and taken once by the loop, so a press between two
-// frames is never lost and never counted twice.
+// Keyboard input for both players on one keyboard. Uses e.code so layouts stay
+// sane. Edge-triggered "pressed" state is cleared once per rendered frame by
+// endFrame().
 
-export const ACTION_CONFIRM = 1;
-export const ACTION_PAUSE = 2;
+const P1_MAP = {
+  left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS',
+  jab: 'KeyF', heavy: 'KeyG', special: 'KeyH',
+};
 
-const LEFT = new Set(['ArrowLeft', 'KeyA']);
-const RIGHT = new Set(['ArrowRight', 'KeyD']);
-const CONFIRM = new Set(['Space', 'Enter']);
-const PAUSE = new Set(['KeyP', 'Escape']);
+const P2_MAP = {
+  left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown',
+  jab: ['Numpad1', 'Comma'], heavy: ['Numpad2', 'Period'], special: ['Numpad3', 'Slash'],
+};
 
-export function createInput(target) {
-  let left = false;
-  let right = false;
-  let actions = 0;
+const PREVENT = new Set([
+  'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space',
+  'Numpad1', 'Numpad2', 'Numpad3', 'Numpad0', 'Slash', 'Comma', 'Period',
+]);
 
-  window.addEventListener('keydown', (event) => {
-    if (LEFT.has(event.code)) left = true;
-    else if (RIGHT.has(event.code)) right = true;
-    else if (CONFIRM.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_CONFIRM;
-    } else if (PAUSE.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_PAUSE;
-    } else return;
-    event.preventDefault();
-  });
-  window.addEventListener('keyup', (event) => {
-    if (LEFT.has(event.code)) left = false;
-    else if (RIGHT.has(event.code)) right = false;
-  });
-  // A key released while the tab is hidden never sends keyup: let go of everything on blur.
-  window.addEventListener('blur', () => {
-    left = false;
-    right = false;
-  });
-  target.addEventListener('pointerdown', () => {
-    actions |= ACTION_CONFIRM;
-  });
+export class Input {
+  constructor() {
+    this.downSet = new Set();
+    this.pressedSet = new Set();
+    this.listeners = [];
+  }
 
-  return {
-    /** -1 for left, 1 for right, 0 for neither or both. */
-    direction() {
-      return (right ? 1 : 0) - (left ? 1 : 0);
-    },
-    /** The one-shot presses since the last call, as ACTION_* flags. */
-    takeActions() {
-      const taken = actions;
-      actions = 0;
-      return taken;
-    },
-  };
+  attach(target) {
+    const onKey = (e) => {
+      if (e.type === 'keydown') {
+        if (PREVENT.has(e.code)) e.preventDefault();
+        if (!e.repeat) {
+          this.downSet.add(e.code);
+          this.pressedSet.add(e.code);
+        }
+      } else {
+        this.downSet.delete(e.code);
+      }
+    };
+    target.addEventListener('keydown', onKey);
+    target.addEventListener('keyup', onKey);
+    target.addEventListener('blur', () => this.downSet.clear());
+  }
+
+  down(code) { return this.downSet.has(code); }
+  pressed(code) { return this.pressedSet.has(code); }
+  endFrame() { this.pressedSet.clear(); }
+
+  // Snapshot of one player's intents for this frame.
+  player(n) {
+    if (n === 1) {
+      const m = P1_MAP;
+      return {
+        left: this.down(m.left), right: this.down(m.right),
+        up: this.pressed(m.up), down: this.down(m.down),
+        jab: this.pressed(m.jab), heavy: this.pressed(m.heavy), special: this.pressed(m.special),
+      };
+    }
+    const m = P2_MAP;
+    const anyDown = (codes) => codes.some((c) => this.down(c));
+    const anyPressed = (codes) => codes.some((c) => this.pressed(c));
+    return {
+      left: this.down(m.left), right: this.down(m.right),
+      up: this.pressed(m.up), down: this.down(m.down),
+      jab: anyPressed(m.jab), heavy: anyPressed(m.heavy), special: anyPressed(m.special),
+    };
+  }
+
+  // Global (non-player) keys.
+  global(action) {
+    if (action === 'confirm') return this.pressed('Enter') || this.pressed('NumpadEnter');
+    if (action === 'pause') return this.pressed('Escape') || this.pressed('KeyP');
+    if (action === 'mute') return this.pressed('KeyM');
+    return false;
+  }
 }

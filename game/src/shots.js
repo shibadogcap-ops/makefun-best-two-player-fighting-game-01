@@ -1,79 +1,79 @@
-// The screenshot scenes behind ?shot=start|play|end. Each one plays the real rules forward from a
-// fresh world for a fixed number of steps, steered by a simple autopilot (look ahead each way the
-// paddle could move, keep clear of blocks, chase the lowest coin when that is safe), so the frame
-// is what a short game really looks like and the same seed always gives the same frame.
-import { FIELD, PLAYER, STEP } from './config.js';
-import { EVENT_OVER, KIND_BLOCK } from './world.js';
-import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+// Deterministic screenshot staging for ?shot=title|fight|ko|rematch&seed=N.
+// Each scene is posed directly (no key presses needed) and then frozen so the
+// coordinator's capture always sees the same frame.
 
-const START_SECONDS = 5;
-const PLAY_SECONDS = 26;
-const END_LIMIT_SECONDS = 600;
-/**
- * How far ahead, in seconds, the autopilot checks each way it could move: the play scene's pilot
- * looks well ahead and keeps all its lives; the end scene's looks only a moment ahead, so it is
- * caught out once the blocks speed up, as a hurried player is.
- */
-const HORIZON_PLAY = 0.7;
-const HORIZON_END = 0.25;
-const SAMPLE = 1 / 30;
-const DIRECTIONS = [0, -1, 1];
-/** Extra room, each side, it keeps between the paddle and a block. */
-const MARGIN = 10;
+import { resetForRound } from './fighters.js';
 
-/** Seconds until moving in `direction` (-1, 0, 1) runs the paddle into a block; Infinity when it never does. */
-function timeToHit(state, direction, horizon) {
-  const player = state.player;
-  for (let t = SAMPLE; t <= horizon; t += SAMPLE) {
-    const x = Math.min(FIELD.width - player.width, Math.max(0, player.x + direction * PLAYER.speed * t));
-    for (let index = 0; index < state.items.length; index += 1) {
-      const item = state.items[index];
-      if (!item.active || item.kind !== KIND_BLOCK) continue;
-      const y = item.y + item.speed * t;
-      if (y + item.height > player.y && y < player.y + player.height && item.x < x + player.width + MARGIN && item.x + item.width > x - MARGIN) return t;
+export function stageShot(game, name) {
+  const [p1, p2] = game.fighters;
+  game.paused = false;
+  game.projectiles.length = 0;
+  game.fx.parts.length = 0;
+  game.fx.numbers.length = 0;
+
+  switch (name) {
+    case 'title':
+      game.state = 'title';
+      game.frozen = true;
+      break;
+
+    case 'fight': {
+      game.state = 'fight';
+      game.round = 1;
+      game.timer = 47.3;
+      resetForRound(p1, 500);
+      resetForRound(p2, 780);
+      p1.facing = 1; p2.facing = -1;
+      p1.hp = 82; p1.hpGhost = 96;
+      p2.hp = 71; p2.hpGhost = 88;
+      // Mid-exchange: Ash's heavy is landing on Gale.
+      p1.state = 'attack';
+      p1.move = { name: 'Heavy', startup: 0.2, active: 0.07, recover: 0.42, reach: 138, dmg: 14, hitstun: 0.34, knockback: 430, lunge: 110, chip: 3, shake: 9 };
+      p1.moveKind = 'heavy'; p1.t = 0.21; p1.hitDone = true;
+      p2.state = 'hit'; p2.t = 0.05; p2.hitstunT = 0.34;
+      p2.vx = -260;
+      game.fx.hitSpark((p1.x + p2.x) / 2, Math.min(p1.y, p2.y) - 60, p1.def.palette.glow);
+      game.fx.dmgNumber((p1.x + p2.x) / 2, p2.y - p2.def.bodyH - 20, 14, '#ffd9a0', false);
+      game.shake = 6;
+      game.frozen = true;
+      break;
     }
-  }
-  return Infinity;
-}
 
-/** Of the safe ways to move, the one toward the lowest coin (or the centre); else the one that is hit last. */
-function autopilot(state, horizon) {
-  const player = state.player;
-  let coin = null;
-  for (let index = 0; index < state.items.length; index += 1) {
-    const item = state.items[index];
-    if (item.active && item.kind !== KIND_BLOCK && (coin === null || item.y > coin.y)) coin = item;
-  }
-  const target = coin === null ? FIELD.width / 2 : coin.x + coin.width / 2;
-  const centre = player.x + player.width / 2;
-  const wanted = target > centre + 8 ? 1 : target < centre - 8 ? -1 : 0;
-  let best = wanted;
-  let bestTime = timeToHit(state, wanted, horizon);
-  for (let index = 0; index < DIRECTIONS.length && bestTime !== Infinity; index += 1) {
-    const time = timeToHit(state, DIRECTIONS[index], horizon);
-    if (time > bestTime) {
-      bestTime = time;
-      best = DIRECTIONS[index];
+    case 'ko': {
+      game.state = 'ko';
+      game.round = 2;
+      game.koT = 0.4;
+      resetForRound(p1, 560);
+      resetForRound(p2, 760);
+      p2.hp = 0;
+      p2.state = 'ko'; p2.t = 0.4; p2.vx = -320; p2.vy = -200; p2.onGround = false;
+      p1.state = 'win'; p1.t = 0;
+      p1.facing = 1;
+      game.lastWinner = p1;
+      game.lastLoser = p2;
+      game.fx.emberBurst(p2.x, p2.y - 60, p2.def.palette.glow);
+      game.shake = 10;
+      game.frozen = true;
+      break;
     }
-  }
-  return best;
-}
 
-/**
- * Set `world` to the named scene (start, play or end; any other name is start) and return the
- * screen to draw over it and the best score to show.
- */
-export function stageShot(name, world) {
-  world.reset();
-  if (name !== 'play' && name !== 'end') {
-    for (let index = 0; index < START_SECONDS / STEP; index += 1) world.step(STEP, 0, true);
-    return { screen: SCREEN_TITLE, best: 0 };
+    case 'rematch': {
+      game.state = 'win';
+      game.round = 3;
+      resetForRound(p1, 500);
+      resetForRound(p2, 800);
+      p1.wins = 2; p2.wins = 1;
+      p1.state = 'win'; p1.facing = 1;
+      p2.state = 'idle'; p2.facing = -1;
+      game.lastWinner = p1;
+      game.lastLoser = p2;
+      game.frozen = true;
+      break;
+    }
+
+    default:
+      game.state = 'title';
+      game.frozen = true;
   }
-  const limit = name === 'end' ? END_LIMIT_SECONDS : PLAY_SECONDS;
-  const horizon = name === 'end' ? HORIZON_END : HORIZON_PLAY;
-  for (let index = 0; index < limit / STEP; index += 1) {
-    if (world.step(STEP, autopilot(world.state, horizon), false) & EVENT_OVER) break;
-  }
-  const over = world.state.lives === 0;
-  return { screen: over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.score };
+  game.time = 1.2;
 }
